@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Occasion Gift Finder</title>
+    <style>
+      :root {
+        --bg: #faf7f2;
+        --card: #fff;
+        --ink: #2b2a33;
+        --muted: #6b6a75;
+        --accent: #b4456b;
+        --line: #ece6dd;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      header {
+        text-align: center;
+        padding: 48px 16px 24px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 2rem;
+      }
+      header p {
+        margin: 0;
+        color: var(--muted);
+      }
+      form {
+        display: flex;
+        gap: 8px;
+        max-width: 640px;
+        margin: 24px auto 0;
+        padding: 0 16px;
+      }
+      label {
+        position: absolute;
+        left: -9999px;
+      }
+      input {
+        flex: 1;
+        padding: 14px 16px;
+        font-size: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+      }
+      input:focus {
+        outline: 2px solid var(--accent);
+        border-color: transparent;
+      }
+      button {
+        padding: 14px 22px;
+        font-size: 1rem;
+        border: 0;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+      }
+      button:hover {
+        filter: brightness(1.08);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        margin: 16px auto 0;
+        max-width: 700px;
+        padding: 0 16px;
+      }
+      .chip {
+        background: #fff;
+        color: var(--ink);
+        border: 1px solid var(--line);
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-size: 0.9rem;
+      }
+      main {
+        max-width: 1100px;
+        margin: 24px auto 64px;
+        padding: 0 16px;
+      }
+      #status {
+        color: var(--muted);
+        margin-bottom: 16px;
+        text-align: center;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 18px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .card img,
+      .noimg {
+        width: 100%;
+        height: 180px;
+        object-fit: cover;
+        background: #f0ebe3;
+      }
+      .noimg {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .body {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .cat {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .title {
+        font-weight: 600;
+      }
+      .desc {
+        font-size: 0.9rem;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+      .meta {
+        font-size: 0.8rem;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        margin-top: 4px;
+      }
+      .empty {
+        text-align: center;
+        padding: 48px 16px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Find the right gift for any occasion</h1>
+      <p>Type an occasion and get a ranked list of matching products.</p>
+      <form id="form">
+        <label for="occasion">Occasion</label>
+        <input
+          id="occasion"
+          name="occasion"
+          placeholder="e.g. Birthday, Wedding, Diwali, Valentine's Day, Office Party"
+          autocomplete="off"
+          autofocus
+        />
+        <button type="submit">Search</button>
+      </form>
+      <div class="chips" id="chips"></div>
+    </header>
+    <main>
+      <div id="status"></div>
+      <div class="grid" id="results"></div>
+    </main>
+    <script>
+      const form = document.getElementById("form"),
+        input = document.getElementById("occasion");
+      const results = document.getElementById("results"),
+        statusEl = document.getElementById("status");
+      const esc = (s) =>
+        String(s ?? "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+
+      [
+        "Birthday",
+        "Wedding",
+        "Diwali",
+        "Valentine's Day",
+        "Office Party",
+        "Anniversary",
+      ].forEach((o) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip";
+        b.textContent = o;
+        b.onclick = () => {
+          input.value = o;
+          search(o);
+        };
+        document.getElementById("chips").appendChild(b);
+      });
+
+      async function search(occasion) {
+        occasion = occasion.trim();
+        if (!occasion) {
+          statusEl.textContent = "Please enter an occasion.";
+          results.innerHTML = "";
+          return;
+        }
+        statusEl.textContent = "Searching…";
+        try {
+          const r = await fetch(
+            "/api/recommend?occasion=" + encodeURIComponent(occasion),
+          );
+          const data = await r.json();
+          render(data);
+        } catch (e) {
+          statusEl.textContent = "Something went wrong. Please try again.";
+          results.innerHTML = "";
+        }
+      }
+
+      function render(data) {
+        if (!data.results.length) {
+          statusEl.textContent = "";
+          results.innerHTML = `<div class="empty" style="grid-column:1/-1"><h3>No products found for “${esc(data.occasion)}”</h3><p>Try another occasion such as Birthday, Wedding or Diwali.</p></div>`;
+          return;
+        }
+        statusEl.textContent =
+          `${data.results.length} products for “${data.occasion}”` +
+          (data.matched_occasion
+            ? ` (understood as ${data.matched_occasion})`
+            : "");
+        results.innerHTML = data.results
+          .map(
+            (p) => `
+    <article class="card">
+      ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" loading="lazy" onerror="this.outerHTML='<div class=noimg>${esc(p.category)} image</div>'">` : `<div class="noimg">${esc(p.category)}</div>`}
+      <div class="body">
+        <span class="cat">${esc(p.category)}</span>
+        <span class="title">${esc(p.title)}</span>
+        <span class="desc">${esc(p.description)}</span>
+        <span class="meta"><span>${esc(p.vendor)}</span><span>${p.price ? "₹" + esc(p.price) : ""}</span></span>
+      </div>
+    </article>`,
+          )
+          .join("");
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        search(input.value);
+      });
+    </script>
+  </body>
+</html>
